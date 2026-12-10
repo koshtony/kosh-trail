@@ -184,4 +184,50 @@ class ProximityEngineTest {
         // Nobody heard yet: nothing to check.
         assertTrue(ProximityEngine().evaluate(me, emptyList(), emptyMap(), cfg, 0).fire.isEmpty())
     }
+
+    // ---------------------------------------------------------------- left alone
+
+    /** Ann (#2) walks beside me with Ben (#3), then drops [back] metres behind. */
+    private fun dropBack(e: ProximityEngine, back: Double, extra: List<Node> = emptyList(), me: Node = node(5, false, 0.0)): List<String> {
+        keys(e, me, listOf(node(2, false, -10.0), node(3, false, 10.0)) + extra, 0)
+        keys(e, me, listOf(node(2, false, -back), node(3, false, 10.0)) + extra, 2_000)
+        return keys(e, me, listOf(node(2, false, -back), node(3, false, 10.0)) + extra, 4_000)
+    }
+
+    @Test fun walkingPartnerHearsSomeoneLeftAlone() {
+        val e = ProximityEngine()
+        assertEquals(listOf("left:2"), dropBack(e, 55.0))
+        val c = e.active.single { it.key == "left:2" }.cond
+        assertEquals(AlertKind.LEFT_ALONE, c.kind)
+        assertEquals("Left alone: Member 2", c.title)
+        assertEquals("Nearby alert. Member 2 is alone, 55 meters south.", c.spoken)
+        // Still alone after the 3-minute partner window: the alert stays.
+        assertTrue(e.evaluate(node(5, false, 0.0), listOf(node(2, false, -80.0), node(3, false, 10.0)),
+            emptyMap(), cfg, 300_000).cleared.isEmpty())
+        // Someone walks back to her: cleared.
+        val back = e.evaluate(node(5, false, 0.0), listOf(node(2, false, -80.0), node(3, false, -70.0)),
+            emptyMap(), cfg, 302_000)
+        assertEquals(listOf("left:2"), back.cleared)
+    }
+
+    @Test fun leftAloneNotWhenSomeoneIsWithHerOrShewasNeverNear() {
+        assertTrue("Cal is with her", dropBack(ProximityEngine(), 55.0, listOf(node(6, false, -60.0))).isEmpty())
+        val e = ProximityEngine()
+        val me = node(5, false, 0.0)
+        for (t in 0..3) assertTrue("never walked with me",
+            keys(e, me, listOf(node(2, false, -55.0), node(3, false, 10.0)), t * 2_000L).isEmpty())
+    }
+
+    @Test fun leftAloneStaysQuietWhenAnotherAlertCoversIt() {
+        // Only the two of us: my own "Nobody near you" says it.
+        val e = ProximityEngine()
+        val me = node(5, false, 0.0)
+        keys(e, me, listOf(node(2, false, -10.0)), 0)
+        keys(e, me, listOf(node(2, false, -55.0)), 2_000)
+        assertEquals(listOf("alone:5"), keys(e, me, listOf(node(2, false, -55.0)), 4_000))
+        // On her guide's phone, the guide alert says it.
+        val g = ProximityEngine()
+        val guide = node(1, true, 0.0)
+        assertEquals(listOf("far:1:2"), dropBack(g, 60.0, me = guide))
+    }
 }

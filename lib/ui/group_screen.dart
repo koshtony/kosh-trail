@@ -72,7 +72,7 @@ class _AlertCards extends StatelessWidget {
                         Icon(
                           a.isLost
                               ? Icons.signal_cellular_connected_no_internet_0_bar
-                              : (a.isAlone ? Icons.person_off : Icons.social_distance),
+                              : (a.isAlone || a.isLeftAlone ? Icons.person_off : Icons.social_distance),
                           color: a.acked ? colors.muted : colors.offTrail,
                           size: 28,
                         ),

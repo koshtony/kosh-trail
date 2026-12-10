@@ -303,6 +303,9 @@ class AlertInfo {
   /// Nearby check: too few people near this phone.
   bool get isAlone => kind == 'alone';
 
+  /// Nearby check: someone who was walking with this phone has nobody near them.
+  bool get isLeftAlone => kind == 'left_alone';
+
   factory AlertInfo.fromMap(Map<Object?, Object?> m) => AlertInfo(
     key: _s(m['key']),
     kind: _s(m['kind']),

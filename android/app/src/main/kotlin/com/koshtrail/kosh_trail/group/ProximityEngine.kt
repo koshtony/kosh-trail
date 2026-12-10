@@ -26,6 +26,8 @@ enum class AlertKind(val wire: String) {
     ALONE("alone"),
     /** Nearby check: someone who was near this phone went silent. */
     NEAR_LOST("near_lost"),
+    /** Nearby check: someone who was near this phone now has nobody near them. */
+    LEFT_ALONE("left_alone"),
 }
 
 class AlertCondition(
@@ -83,13 +85,17 @@ class ProximityOutput {
  *   the normal radio when either side has no position. Fewer fires ALONE on that phone,
  *   unless a guide alert already covers it. Someone who was near when last heard and then
  *   goes silent for lostTimeout fires NEAR_LOST (unless it is that guide pair's lost
- *   alert); people who drifted away while still heard don't. Unlike a pairwise distance
- *   rule, this never fires for a group that is simply strung out along a trail.
+ *   alert); people who drifted away while still heard don't. Someone who was near this
+ *   phone in the last [PARTNER_MS] and now has nobody near them (as far as this phone
+ *   knows) fires LEFT_ALONE here, so their walking partners know, not only them. Unlike a
+ *   pairwise distance rule, none of this fires for a group strung out along a trail.
  */
 class ProximityEngine {
     companion object {
         /** Evaluation spacing tolerance for "was near when last heard". */
         const val NEAR_SLACK_MS = 5_000L
+        /** Near this phone this recently: a walking partner, whose being left alone we report. */
+        const val PARTNER_MS = 3 * 60_000L
     }
 
     private val tracked = LinkedHashMap<String, ActiveAlert>()
@@ -281,6 +287,35 @@ class ProximityEngine {
                 aloneKey, AlertKind.ALONE, self.id, self.id, n?.let { d(it) } ?: Double.NaN,
                 what, detail, spoken,
             ), cfg, nowMs)
+        }
+
+        fun guideCovers(id: Int) = "far:${self.id}:$id" in seen || "far:$id:${self.id}" in seen
+
+        // A walking partner, still heard, who now has nobody near them. If this phone is
+        // alone too, its own alert already says "regroup".
+        if (self.hasFix && nearRequired > 0 && aloneKey !in seen) {
+            for (x in others) {
+                if (!x.hasFix || x.contactAgeMs > cfg.lostTimeoutMs) continue
+                val key = "left:${x.id}"
+                val wasNear = lastNearMs[x.id] ?: continue
+                if (nowMs - wasNear > PARTNER_MS && key !in tracked) continue // not a partner
+                if (guideCovers(x.id)) continue
+                val maxM = limit(key, cfg.peerMaxM)
+                var n = if (d(x) <= maxM) 1 else 0 // this phone
+                for (o in others) {
+                    if (o !== x && o.hasFix && o.contactAgeMs <= cfg.lostTimeoutMs &&
+                        GeoMath.haversine(o.lat, o.lon, x.lat, x.lon) <= maxM) n++
+                }
+                if (n >= nearRequired) continue
+                val xName = name(x.id, x.isGuide)
+                val m = speakMeters(d(x))
+                val dir = GeoMath.compass8(GeoMath.bearing(self.lat, self.lon, x.lat, x.lon))
+                report(AlertCondition(
+                    key, AlertKind.LEFT_ALONE, self.id, x.id, d(x),
+                    "Left alone: $xName", "$xName, $m m $dir, has nobody within ${cfg.peerMaxM.toInt()} m",
+                    "Nearby alert. $xName is alone, $m meters $dir.",
+                ), cfg, nowMs)
+            }
         }
 
         // Someone who was near when last heard, now silent.

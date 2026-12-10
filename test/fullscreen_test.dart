@@ -141,6 +141,7 @@ void main() {
     expect(a('near_lost').isLost, isTrue);
     expect(a('guide_lost').isLost, isTrue);
     expect(a('alone').isAlone, isTrue);
+    expect(a('left_alone').isLeftAlone, isTrue);
   });
 
   testWidgets('trail map: zoom, full screen, follow me', (tester) async {

@@ -98,7 +98,10 @@ fired whenever a sub-group strung out along a trail.
   the normal radio in the last 20 s counts. In a group smaller than N + 1, everyone else is
   enough. **You** get "Nobody near you" (or "Only 1 of 2 near you"). **Your neighbours** get
   "Lost contact: Ann" when someone who was near them when last heard goes silent for 45 s;
-  someone who drifted away while still heard doesn't alert you.
+  someone who drifted away while still heard doesn't alert you. **Walking partners** (near
+  you in the last 3 minutes) also get "Left alone: Ann, 55 m south" when Ann is still heard
+  but has nobody within the near distance. Only people your phone hears with a GPS fix
+  count as "near her", so a rare false alert is possible.
 - **No double alerts:** while a guide alert is active on a phone, its nearby alert stays
   quiet, and a guide's "lost" replaces "Lost contact" for the same person.
 - **Single file:** "Near = within" must be more than the usual gap between people (about
